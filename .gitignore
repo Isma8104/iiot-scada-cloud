@@ -1,0 +1,31 @@
+# Environment variables
+.env
+
+# Data directories (contains runtime data)
+data/
+
+# SSL certificates
+ssl/
+
+# Frontend build artifacts (if any)
+frontend/dist/
+frontend/build/
+frontend/.next/
+frontend/node_modules/
+
+# Logs
+*.log
+logs/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Docker
+.dockerignore

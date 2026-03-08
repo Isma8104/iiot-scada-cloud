@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evolution API - Conectar WhatsApp</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .container {
+            background: #f5f5f5;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        input, button {
+            padding: 10px;
+            margin: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        button {
+            background: #4CAF50;
+            color: white;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        #qrcode {
+            margin: 20px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 4px;
+            text-align: center;
+        }
+        #qrcode img {
+            max-width: 300px;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .info { background: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <h1>Evolution API - Conectar WhatsApp</h1>
+    
+    <div class="container">
+        <h2>Configuración</h2>
+        <label>API Key:</label><br>
+        <input type="text" id="apiKey" placeholder="Tu API Key" style="width: 100%; max-width: 500px;"><br><br>
+        
+        <label>Nombre de Instancia:</label><br>
+        <input type="text" id="instanceName" placeholder="mi-instancia" value="mi-instancia"><br><br>
+        
+        <label>URL Evolution API:</label><br>
+        <input type="text" id="apiUrl" value="http://localhost:8080" style="width: 100%; max-width: 500px;">
+    </div>
+
+    <div class="container">
+        <h2>Acciones</h2>
+        <button onclick="createInstance()">1. Crear Instancia</button>
+        <button onclick="getQRCode()">2. Obtener QR Code</button>
+        <button onclick="checkStatus()">3. Verificar Estado</button>
+        <button onclick="listInstances()">4. Listar Instancias</button>
+    </div>
+
+    <div id="status"></div>
+    
+    <div id="qrcode"></div>
+
+    <script>
+        // Configuración
+        function getConfig() {
+            return {
+                apiKey: document.getElementById('apiKey').value || '7a3f8b2c9e1d4a6f5b8c2e9d1a7f4b3c6e8d2a9f1b4c7e3d8a5f2b9c1e4d7a6f',
+                instanceName: document.getElementById('instanceName').value || 'mi-instancia',
+                apiUrl: document.getElementById('apiUrl').value || 'http://localhost:8080'
+            };
+        }
+
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        // 1. Crear instancia
+        async function createInstance() {
+            const config = getConfig();
+            showStatus('Creando instancia...', 'info');
+
+            try {
+                const response = await fetch(`${config.apiUrl}/instance/create`, {
+                    method: 'POST',
+                    headers: {
+                        'apikey': config.apiKey,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        instanceName: config.instanceName,
+                        token: '',
+                        qrcode: true,
+                        integration: 'WHATSAPP-BAILEYS'
+                    })
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    showStatus('✅ Instancia creada exitosamente!', 'success');
+                    console.log('Instancia creada:', data);
+                    // Automáticamente obtener QR Code
+                    setTimeout(() => getQRCode(), 1000);
+                } else {
+                    showStatus(`❌ Error: ${data.message || data.error || 'Error desconocido'}`, 'error');
+                    console.error('Error:', data);
+                }
+            } catch (error) {
+                showStatus(`❌ Error de conexión: ${error.message}`, 'error');
+                console.error('Error:', error);
+            }
+        }
+
+        // 2. Obtener QR Code
+        async function getQRCode() {
+            const config = getConfig();
+            showStatus('Obteniendo QR Code...', 'info');
+
+            try {
+                const response = await fetch(`${config.apiUrl}/instance/connect/${config.instanceName}`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': config.apiKey
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok && data.base64) {
+                    const qrDiv = document.getElementById('qrcode');
+                    qrDiv.innerHTML = `
+                        <h3>QR Code para conectar WhatsApp</h3>
+                        <img src="data:image/png;base64,${data.base64}" alt="QR Code">
+                        <p>Escanea este código con WhatsApp → Configuración → Dispositivos vinculados</p>
+                        <p><small>El QR Code expira en unos minutos. Si expira, haz clic en "Obtener QR Code" nuevamente.</small></p>
+                    `;
+                    showStatus('✅ QR Code obtenido. Escanea con WhatsApp.', 'success');
+                } else {
+                    showStatus(`❌ Error al obtener QR: ${data.message || data.error || 'Verifica que la instancia exista'}`, 'error');
+                    console.error('Error QR:', data);
+                }
+            } catch (error) {
+                showStatus(`❌ Error de conexión: ${error.message}`, 'error');
+                console.error('Error:', error);
+            }
+        }
+
+        // 3. Verificar estado
+        async function checkStatus() {
+            const config = getConfig();
+            showStatus('Verificando estado...', 'info');
+
+            try {
+                const response = await fetch(`${config.apiUrl}/instance/fetchStatus/${config.instanceName}`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': config.apiKey
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const status = data.instance?.status || data.status || 'desconocido';
+                    const statusText = `
+                        <strong>Estado de la instancia:</strong><br>
+                        Nombre: ${config.instanceName}<br>
+                        Estado: ${status}<br>
+                        ${data.instance?.qrcode?.base64 ? 'QR disponible' : ''}
+                    `;
+                    showStatus(statusText, status === 'open' ? 'success' : 'info');
+                    console.log('Estado:', data);
+                } else {
+                    showStatus(`❌ Error: ${data.message || data.error}`, 'error');
+                }
+            } catch (error) {
+                showStatus(`❌ Error de conexión: ${error.message}`, 'error');
+                console.error('Error:', error);
+            }
+        }
+
+        // 4. Listar todas las instancias
+        async function listInstances() {
+            const config = getConfig();
+            showStatus('Obteniendo lista de instancias...', 'info');
+
+            try {
+                const response = await fetch(`${config.apiUrl}/instance/fetchInstances`, {
+                    method: 'GET',
+                    headers: {
+                        'apikey': config.apiKey
+                    }
+                });
+
+                const data = await response.json();
+                
+                if (response.ok) {
+                    const instances = Array.isArray(data) ? data : (data.instances || []);
+                    const listHtml = instances.map(inst => 
+                        `<div><strong>${inst.instanceName || inst.instance?.instanceName || 'N/A'}</strong> - Estado: ${inst.status || inst.instance?.status || 'N/A'}</div>`
+                    ).join('');
+                    showStatus(`<strong>Instancias encontradas (${instances.length}):</strong><br>${listHtml || 'No hay instancias'}`, 'info');
+                    console.log('Instancias:', data);
+                } else {
+                    showStatus(`❌ Error: ${data.message || data.error}`, 'error');
+                }
+            } catch (error) {
+                showStatus(`❌ Error de conexión: ${error.message}`, 'error');
+                console.error('Error:', error);
+            }
+        }
+
+        // Auto-refrescar QR cada 30 segundos si está activo
+        let qrInterval;
+        function startAutoRefresh() {
+            clearInterval(qrInterval);
+            qrInterval = setInterval(() => {
+                getQRCode();
+            }, 30000); // Refrescar cada 30 segundos
+        }
+    </script>
+</body>
+</html>
